@@ -5,7 +5,8 @@ const net = require("node:net");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 
-const SERVER_URL = "http://127.0.0.1:3000";
+const PORT = 3417;
+const SERVER_URL = `http://127.0.0.1:${PORT}`;
 const SERVER_START_TIMEOUT_MS = 12000;
 
 function request(pathname) {
@@ -27,9 +28,9 @@ function request(pathname) {
 
 function rawRequest(pathname) {
   return new Promise((resolve, reject) => {
-    const socket = net.createConnection({ host: "127.0.0.1", port: 3000 }, () => {
+    const socket = net.createConnection({ host: "127.0.0.1", port: PORT }, () => {
       socket.write(
-        `GET ${pathname} HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nConnection: close\r\n\r\n`
+        `GET ${pathname} HTTP/1.1\r\nHost: 127.0.0.1:${PORT}\r\nConnection: close\r\n\r\n`
       );
     });
 
@@ -67,6 +68,7 @@ test.before(async () => {
     cwd: projectRoot,
     env: {
       ...process.env,
+      PORT: String(PORT),
       FIREBASE_API_KEY: "api-key-test",
       FIREBASE_AUTH_DOMAIN: "auth-domain-test",
       FIREBASE_PROJECT_ID: "project-id-test",
@@ -118,4 +120,15 @@ test("bloquea path traversal con .. codificado", async () => {
     404,
     `Se esperaba 404 para path traversal. Respuesta: ${res.statusCode}. Logs: ${serverLogs}`
   );
+});
+
+test("no sirve archivos ocultos ni directorios", async () => {
+  for (const pathname of ["/.env", "/.git/config", "/%2egitignore", "/src/..%2f.gitignore", "/src"]) {
+    assert.equal((await rawRequest(pathname)).statusCode, 404, pathname);
+  }
+});
+
+test("un byte nulo en la ruta no tira el servidor", async () => {
+  assert.equal((await rawRequest("/a%00b")).statusCode, 400);
+  assert.equal((await request("/")).statusCode, 200);
 });

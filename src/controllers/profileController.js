@@ -53,3 +53,47 @@ export function buildBracketBadgesHtml(perf) {
     if (perf.won >= 1) html += '<i class="fas fa-skull text-red-400 bracket-medal" title="Primera Sangre"></i>';
     return html;
 }
+
+export function buildProfileUpdate(room, { oldName, newName, nickname, clientUUID }, now = Date.now()) {
+    const players = room.players || [];
+    if (!players.includes(oldName)) return { ok: false, error: "Tu jugador ya no esta en la sala" };
+    if (newName === oldName) return { ok: true, patch: { [`playerMeta.${newName}`]: { nickname } } };
+    if (players.includes(newName)) return { ok: false, error: "Nombre ocupado" };
+
+    const rename = (name) => (name === oldName ? newName : name);
+    const renameKey = (map) => {
+        const copy = { ...(map || {}) };
+        if (Object.hasOwn(copy, oldName)) {
+            copy[newName] = copy[oldName];
+            delete copy[oldName];
+        }
+        return copy;
+    };
+    const patch = {
+        players: players.map(rename),
+        playerMeta: { ...renameKey(room.playerMeta), [newName]: { nickname } },
+        claims: { ...renameKey(room.claims), [newName]: clientUUID },
+        claimsMeta: { ...renameKey(room.claimsMeta), [newName]: { clientUUID, updatedAt: now } },
+        readyPlayers: renameKey(room.readyPlayers),
+        globalStats: renameKey(room.globalStats),
+        rounds: (room.rounds || []).map((round) => ({
+            ...round,
+            matches: (round.matches || []).map((match) => ({
+                ...match,
+                p1: rename(match.p1),
+                p2: rename(match.p2),
+                winner: rename(match.winner),
+            })),
+        })),
+        champion: rename(room.champion ?? null),
+        creatorName: rename(room.creatorName ?? null),
+    };
+    if (Array.isArray(room.tournamentHistory)) {
+        patch.tournamentHistory = room.tournamentHistory.map((entry) => ({
+            ...entry,
+            champion: rename(entry.champion ?? null),
+            players: (entry.players || []).map(rename),
+        }));
+    }
+    return { ok: true, patch };
+}

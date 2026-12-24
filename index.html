@@ -388,13 +388,13 @@
             </p>
             <div class="flex gap-2 flex-col">
                 <div class="flex gap-2">
-                    <input type="text" id="adminAddInput" placeholder="Nombre amigo..."
+                    <input type="text" id="adminAddInput" maxlength="20" placeholder="Nombre amigo..."
                         class="w-full bg-slate-950/50 border border-slate-700 rounded-lg px-3 py-1 text-sm text-white focus:outline-none focus:ring-1 focus:ring-cyan-400">
                     <button onclick="adminQuickAdd()"
                         class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-3 rounded-lg shadow"><i
                             class="fas fa-plus"></i></button>
                 </div>
-                <input type="text" id="adminNickInput" placeholder="Apodo (Opcional)"
+                <input type="text" id="adminNickInput" maxlength="30" placeholder="Apodo (Opcional)"
                     class="w-full bg-slate-950/30 border-b border-slate-700/30 px-3 py-1 text-xs text-slate-300 focus:outline-none focus:border-cyan-400">
             </div>
         </div>
@@ -407,10 +407,10 @@
             <div class="flex-grow border-t border-slate-700"></div>
         </div>
         <div class="flex gap-2 mt-4 flex-col">
-            <input type="text" id="newIdentityInput" placeholder="Tu Nombre..."
+            <input type="text" id="newIdentityInput" maxlength="20" placeholder="Tu Nombre..."
                 class="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-400">
             <div class="flex gap-2">
-                <input type="text" id="newIdentityNick" placeholder="Apodo (Opcional)"
+                <input type="text" id="newIdentityNick" maxlength="30" placeholder="Apodo (Opcional)"
                     class="flex-1 bg-slate-950/50 border border-slate-700/50 rounded-lg px-4 py-2 text-sm text-slate-300 focus:outline-none focus:ring-1 focus:ring-cyan-400">
                 <button onclick="registerNewIdentity()"
                     class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-4 rounded-lg shadow-lg"><i
@@ -442,10 +442,10 @@
 
         <div class="flex gap-2 mb-4">
             <div class="flex-1">
-                <input type="text" id="playerInput" placeholder="Agregar otro jugador..."
+                <input type="text" id="playerInput" maxlength="20" placeholder="Agregar otro jugador..."
                     class="w-full bg-slate-900/50 border border-slate-700 rounded-t-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     onkeypress="handleEnter(event)">
-                <input type="text" id="playerNickInput" placeholder="Apodo (Opcional)"
+                <input type="text" id="playerNickInput" maxlength="30" placeholder="Apodo (Opcional)"
                     class="w-full bg-slate-950/50 border-x border-b border-slate-700/50 rounded-b-lg px-4 py-1 text-sm text-slate-300 focus:outline-none focus:ring-1 focus:ring-cyan-400"
                     onkeypress="handleEnter(event)">
             </div>
@@ -676,14 +676,14 @@
                 <div class="space-y-4">
                     <div>
                         <label class="text-xs text-slate-400 uppercase font-bold">Nuevo Nombre</label>
-                        <input type="text" id="editNameInput"
+                        <input type="text" id="editNameInput" maxlength="20"
                             class="w-full bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-white focus:border-blue-500 outline-none"
                             placeholder="Nombre">
                         <p class="text-[10px] text-red-400 mt-1">⚠️ Cambiar el nombre afectará todo el historial.</p>
                     </div>
                     <div>
                         <label class="text-xs text-slate-400 uppercase font-bold">Apodo</label>
-                        <input type="text" id="editNickInput"
+                        <input type="text" id="editNickInput" maxlength="30"
                             class="w-full bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-white focus:border-blue-500 outline-none"
                             placeholder="Apodo">
                     </div>

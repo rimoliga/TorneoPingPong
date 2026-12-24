@@ -176,7 +176,7 @@ test("matchController genera final y tercer puesto desde semifinales", async () 
     },
   ];
 
-  const result = matchController.applyRoundProgression(rounds, 4, 0);
+  const result = matchController.applyRoundProgression(rounds, 0);
   assert.equal(result.champion, null);
   assert.equal(result.rounds.length, 2);
   assert.equal(result.rounds[1].matches.length, 2);
@@ -192,7 +192,7 @@ test("matchController define campeon en ronda final", async () => {
       matches: [{ p1: "A", p2: "B", winner: "A" }],
     },
   ];
-  const result = matchController.applyRoundProgression(rounds, 2, 0);
+  const result = matchController.applyRoundProgression(rounds, 0);
   assert.equal(result.champion, "A");
 });
 
@@ -251,7 +251,6 @@ test("bracketView renderiza ronda y tarjetas", async () => {
     bracketView.renderBracketView({
       container,
       rounds: [{ matches: [{ p1: "A", p2: "B", score1: 0, score2: 0, winner: null, isBye: false, status: "pending" }] }],
-      players: ["A", "B"],
       playerMeta: {},
       previousRounds: null,
       currentUserIdentity: "A",
@@ -556,4 +555,137 @@ test("themeController normaliza preset y devuelve clase CSS", async () => {
   assert.equal(theme.normalizeThemePreset("unknown"), "arcade");
   assert.equal(theme.getThemeCssClass("forest"), "theme-forest");
   assert.equal(Array.isArray(theme.getAllowedThemePresets()), true);
+});
+
+function playMatch(match) {
+  if (!match.winner) Object.assign(match, { score1: 11, score2: 5, winner: match.p1 });
+}
+
+test("matchController completa torneos de 2 a 33 jugadores sin BYE consecutivos", async () => {
+  const { applyRoundProgression, getTotalRounds } = await importModule("src/controllers/matchController.js");
+  const { buildTournamentMatches } = await importModule("src/controllers/roomController.js");
+  for (let count = 2; count <= 33; count++) {
+    const players = Array.from({ length: count }, (_, i) => `J${i}`);
+    const rounds = [{ matches: buildTournamentMatches(players).matches }];
+    let champion = null;
+    let previousBye = null;
+    for (let r = 0; !champion; r++) {
+      assert.ok(r < getTotalRounds(rounds), `${count} jugadores: rondas de mas`);
+      const bye = rounds[r].matches.find((m) => m.isBye && !m.isThirdPlace)?.p1 ?? null;
+      if (bye) assert.notEqual(bye, previousBye, `${count} jugadores: BYE repetido`);
+      previousBye = bye;
+      rounds[r].matches.forEach(playMatch);
+      champion = applyRoundProgression(rounds, r).champion;
+    }
+    assert.equal(rounds.length, Math.ceil(Math.log2(count)));
+  }
+});
+
+test("finalizeMatch no confunde tercer puesto con final ni finaliza dos veces", async () => {
+  const { finalizeMatch } = await importModule("src/controllers/matchController.js");
+  const done = { score1: 11, score2: 1, isBye: false };
+  const room = {
+    // Se sumo gente a la sala con el torneo en curso: no cambia las rondas.
+    players: ["A", "B", "C", "D", "E", "F", "G", "H", "I"],
+    targetScore: 11,
+    rounds: [
+      { matches: [{ ...done, p1: "A", p2: "B", winner: "A" }, { ...done, p1: "C", p2: "D", winner: "C" }] },
+      { matches: [{ ...done, p1: "A", p2: "C", winner: null }, { ...done, p1: "B", p2: "D", winner: null, isThirdPlace: true }] },
+    ],
+  };
+  const third = finalizeMatch(room, 1, 1);
+  assert.equal(third.isFinal, false);
+  assert.equal(third.isThirdPlace, true);
+  assert.equal(third.patch.champion, null);
+  const final = finalizeMatch({ ...room, ...third.patch }, 1, 0);
+  assert.equal(final.isFinal, true);
+  assert.equal(final.patch.champion, "A");
+  assert.equal(final.patch.rounds.length, 2);
+  assert.equal(finalizeMatch({ ...room, ...final.patch }, 1, 0).ok, false);
+});
+
+test("applyScoreChange reabre un partido cerrado y descarta rondas siguientes", async () => {
+  const { applyScoreChange } = await importModule("src/controllers/matchController.js");
+  const room = {
+    targetScore: 11,
+    champion: "A",
+    rounds: [{ matches: [{ p1: "A", p2: "B", score1: 11, score2: 5, winner: "A" }] }, { matches: [] }],
+  };
+  const change = { rIdx: 0, mIdx: 0, playerNum: 1, delta: 1 };
+  assert.equal(applyScoreChange(room, change).ok, false);
+  const { patch } = applyScoreChange(room, { ...change, delta: -1 });
+  assert.equal(patch.rounds.length, 1);
+  assert.equal(patch.rounds[0].matches[0].winner, null);
+  assert.equal(patch.rounds[0].matches[0].score1, 10);
+  assert.equal(patch.champion, null);
+  assert.equal(room.rounds.length, 2);
+  assert.equal(applyScoreChange(room, { ...change, rIdx: 5 }).ok, false);
+});
+
+test("roomController arma inicio, baja y reinicio sobre el estado de la sala", async () => {
+  const room = await importModule("src/controllers/roomController.js");
+  const ready = { players: ["A", "B"], readyPlayers: { A: true, B: true } };
+  assert.equal(room.buildStartTournament(ready).ok, true);
+  assert.equal(room.buildStartTournament({ ...ready, active: true }).ok, false);
+
+  const removed = room.buildRemovePlayer({ ...ready, claims: { A: "x", B: "y" } }, "A").patch;
+  assert.deepEqual(removed.players, ["B"]);
+  assert.deepEqual(removed.claims, { B: "y" });
+
+  const active = {
+    ...ready,
+    active: true,
+    champion: "A",
+    globalStats: { A: { played: 1, won: 1, tourneys: 1 } },
+    rounds: [{ matches: [{ p1: "A", p2: "B", winner: "A", isBye: false }] }],
+  };
+  const reset = room.buildTournamentReset(active).patch;
+  assert.deepEqual(reset.globalStats, {
+    A: { played: 2, won: 2, tourneys: 2 },
+    B: { played: 1, won: 0, tourneys: 0 },
+  });
+  assert.equal(reset.tournamentHistory.length, 1);
+  assert.equal(room.buildTournamentReset({ ...active, ...reset }).ok, false);
+});
+
+test("roomController normaliza puntos y genera codigos de 4 caracteres", async () => {
+  const room = await importModule("src/controllers/roomController.js");
+  assert.deepEqual(["21", "-5", "0", "500", "", undefined].map(room.normalizeTargetScore), [21, 1, 1, 99, 11, 11]);
+  assert.match(room.generateRoomCode(() => 0), /^[A-Z2-9]{4}$/);
+  assert.match(room.generateRoomCode(() => 0.999999), /^[A-Z2-9]{4}$/);
+});
+
+test("buildProfileUpdate renombra en toda la sala sin rutas en conflicto", async () => {
+  const { buildProfileUpdate } = await importModule("src/controllers/profileController.js");
+  const room = {
+    players: ["A", "B"],
+    claims: {},
+    creatorName: "A",
+    champion: "A",
+    globalStats: { A: { played: 3, won: 2, tourneys: 1 } },
+    rounds: [{ matches: [{ p1: "B", p2: "A", winner: "A" }] }],
+    tournamentHistory: [{ champion: "A", players: ["A", "B"] }],
+  };
+  const change = { oldName: "A", newName: "Z", nickname: "", clientUUID: "me" };
+  const { patch } = buildProfileUpdate(room, change);
+  assert.deepEqual(patch.players, ["Z", "B"]);
+  assert.equal(patch.claims.Z, "me");
+  assert.equal(patch.creatorName, "Z");
+  assert.equal(patch.champion, "Z");
+  assert.deepEqual(patch.globalStats, { Z: { played: 3, won: 2, tourneys: 1 } });
+  assert.equal(patch.rounds[0].matches[0].winner, "Z");
+  assert.equal(patch.tournamentHistory[0].champion, "Z");
+  assert.equal(Object.keys(patch).some((key) => key.includes(".")), false);
+  assert.equal(buildProfileUpdate(room, { ...change, newName: "B" }).ok, false);
+});
+
+test("validatePlayerName y escapes", async () => {
+  const { validatePlayerName } = await importModule("src/domain/playerNameService.js");
+  const { escapeHtml, escapeForOnclick } = await importModule("src/domain/htmlEscape.js");
+  assert.deepEqual(validatePlayerName("  J. Perez "), { ok: true, name: "J. Perez" });
+  for (const bad of ["", "   ", undefined, "x".repeat(21), "__a__", "constructor"]) {
+    assert.equal(validatePlayerName(bad).ok, false);
+  }
+  assert.equal(escapeHtml(`<b a="1">'&`), "&lt;b a=&quot;1&quot;&gt;&#39;&amp;");
+  assert.equal(escapeForOnclick(`O'Brien"`), "O\\&#39;Brien&quot;");
 });

@@ -1,6 +1,8 @@
 export function resolveOperatorShortcutAction(event, { isLiveModalOpen, isRoomAdmin }) {
     if (!event || !isLiveModalOpen || !isRoomAdmin) return null;
     if (event.ctrlKey || event.metaKey || event.altKey) return null;
+    // Mantener apretada una tecla no debe sumar puntos en rafaga.
+    if (event.repeat) return null;
 
     const target = event.target;
     const tagName = target?.tagName ? String(target.tagName).toUpperCase() : "";
