@@ -59,3 +59,8 @@ export function getClaimBlockedMessage(status) {
     const retryInMin = Math.ceil(retryInSec / 60);
     return `Nombre ocupado. Reintenta en ~${retryInMin} min o usa otro nombre.`;
 }
+
+// true si el jugador fue quitado de la sala o su nombre lo tomo otro dispositivo.
+export function hasLostIdentity(name, players, claims, claimsMeta, clientUUID, staleMs, now = Date.now()) {
+    return !evaluateClaimStatus(name, players || [], claims, claimsMeta, clientUUID, staleMs, now).ok;
+}

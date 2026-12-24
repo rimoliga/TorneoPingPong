@@ -11,7 +11,7 @@ Roadmap de mejoras para uso propio entre amigos.
 ## Estado
 
 - Estado global: **ACTIVO**
-- Actualizado: **2026-02-22**
+- Actualizado: **2026-12-24**
 
 ## Principios
 
@@ -49,6 +49,9 @@ Roadmap de mejoras para uso propio entre amigos.
 - 2026-02-22: celebracion especial aleatoria para campeon en modal final.
 - 2026-02-22: tema rapido por sala (Arcade/Sunset/Forest) con cambio en vivo para admin.
 - 2026-02-22: renombrar torneo en vivo limitado al creador de la sala.
+- 2026-12-24: escrituras transaccionales para arbitrar varias mesas a la vez sin perder puntos.
+- 2026-12-24: cuadro estable si entra gente con el torneo en curso, y sin BYE consecutivos.
+- 2026-12-24: reconexion mas robusta (identidad perdida, nombres con caracteres especiales, avisos de error).
 
 ## Fase 2: Features Sociales Y Divertidas (Alta Prioridad)
 

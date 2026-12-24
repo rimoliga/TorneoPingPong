@@ -16,7 +16,7 @@ export function canPlayerVoteMatch(match, currentUserIdentity) {
 
 export function buildNextVotes(votes, matchKey, playerNum) {
     const nextVotes = { ...(votes || {}) };
-    if (!nextVotes[matchKey]) nextVotes[matchKey] = { p1: 0, p2: 0 };
+    nextVotes[matchKey] = { p1: 0, p2: 0, ...nextVotes[matchKey] };
     if (playerNum === 1) nextVotes[matchKey].p1++;
     else nextVotes[matchKey].p2++;
     return nextVotes;

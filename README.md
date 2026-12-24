@@ -55,7 +55,17 @@ La sala usa `claims` para reservar nombres. Para evitar bloqueos por desconexió
 - Hay heartbeat de claim (`claimsMeta.updatedAt`) cada 30s.
 - Si un claim queda stale (sin actualización por más de 2 minutos), puede recuperarse.
 - Si un usuario vuelve con identidad guardada en `localStorage`, la app intenta re-claim automático.
+- Si el organizador quita a un jugador, o su nombre lo toma otro dispositivo, ese cliente vuelve a la pantalla de identidad.
 - Si un nombre está ocupado, la UI muestra mensaje claro y tiempo estimado de reintento.
+
+### Escrituras concurrentes
+
+Puntos, cierre de partidos, votos, sorteo, reinicio, claims y edición de perfil se guardan con transacciones (`mutateRoom`), así dos mesas pueden arbitrarse a la vez sin pisarse. El punto se ve al instante y, si no se pudo guardar (por ejemplo, sin conexión), la app avisa y lo revierte.
+
+### Reglas del cuadro
+
+- Las rondas se calculan a partir del sorteo: sumarse a la sala con el torneo en curso no lo altera.
+- Si una ronda tiene cantidad impar, nadie recibe dos `BYE` seguidos.
 
 ## 5. Requisitos técnicos
 
@@ -79,14 +89,16 @@ La sala usa `claims` para reservar nombres. Para evitar bloqueos por desconexió
 - `src/domain/readyService.js`: reglas puras del estado de jugadores listos.
 - `src/domain/scoringService.js`: reglas puras de score, victoria y ganador.
 - `src/domain/identityService.js`: reglas puras de claims/reconexión de identidad.
+- `src/domain/playerNameService.js`: validación de nombres de jugador.
+- `src/domain/htmlEscape.js`: escape de texto de usuarios antes de insertarlo en HTML.
 - `src/domain/votingService.js`: reglas puras de claves/scope y acumulación de votos.
 - `src/services/firebase/firebaseClient.js`: inicialización de Firebase/Auth/Firestore.
-- `src/services/firebase/roomRepository.js`: repositorio de sala (create/patch/subscribe).
-- `src/controllers/roomController.js`: reglas de flujo de sala (toggle ready, validación de sorteo, armado de cruces).
-- `src/controllers/matchController.js`: progresión de rondas, final/3er puesto y cálculo de campeón.
+- `src/services/firebase/roomRepository.js`: repositorio de sala (create/patch/mutate transaccional/subscribe).
+- `src/controllers/roomController.js`: reglas de flujo de sala (toggle ready, sorteo, código de sala, baja de jugadores, reinicio y archivo).
+- `src/controllers/matchController.js`: puntos, cierre de partidos, progresión de rondas, final/3er puesto y cálculo de campeón.
 - `src/controllers/statsController.js`: cálculo y ordenamiento de la tabla de posiciones.
 - `src/controllers/notificationController.js`: detección de notificaciones de turno y nuevos ganadores.
-- `src/controllers/profileController.js`: cálculo de métricas por jugador y sets de medallas.
+- `src/controllers/profileController.js`: métricas por jugador, medallas y cambio de nombre/apodo.
 - `src/app/bootstrap.js`: resolución de configuración Firebase y conexión inicial de app/auth/db.
 - `src/ui/components/setupReadinessView.js`: render de estado de readiness en setup.
 - `src/ui/components/bracketView.js`: render del bracket por rondas y tarjetas de partidos.
@@ -111,6 +123,12 @@ Variables requeridas:
 - `FIREBASE_STORAGE_BUCKET`
 - `FIREBASE_MESSAGING_SENDER_ID`
 - `FIREBASE_APP_ID`
+
+Opcional:
+
+- `PORT` (por defecto `3000`)
+
+El servidor local no sirve archivos ni carpetas ocultas (`.env`, `.git`).
 
 ## 9. Ejecución local
 
@@ -146,7 +164,7 @@ La suite actual cubre:
   - Inyección de placeholders en `/`
   - Entrega de assets
   - 404 de archivo inexistente
-  - Bloqueo de path traversal
+  - Bloqueo de path traversal, archivos ocultos y rutas inválidas
 - Contrato DOM:
   - IDs usados por `script.js` existen en `index.html`
 - Frontend:
@@ -192,6 +210,7 @@ Documento de sala (colección base: `artifacts/{appId}/public/data/tournaments/{
 - `activeSince: number | null`
 - `champion: string | null`
 - `globalStats: { [playerName]: { played: number, won: number, tourneys: number } }`
+- `tournamentHistory: { date, name, champion, players, targetScore }[]` (últimos 10)
 - `creator: string` (uid)
 - `creatorName: string | null`
 - `themePreset: "arcade" | "sunset" | "forest"`

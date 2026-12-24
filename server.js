@@ -5,7 +5,16 @@ const path = require('path');
 // 1. Cargar las variables del archivo .env
 require('dotenv').config();
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+
+const FIREBASE_PLACEHOLDERS = {
+    __API_KEY__: 'FIREBASE_API_KEY',
+    __AUTH_DOMAIN__: 'FIREBASE_AUTH_DOMAIN',
+    __PROJECT_ID__: 'FIREBASE_PROJECT_ID',
+    __STORAGE_BUCKET__: 'FIREBASE_STORAGE_BUCKET',
+    __MESSAGING_SENDER_ID__: 'FIREBASE_MESSAGING_SENDER_ID',
+    __APP_ID__: 'FIREBASE_APP_ID',
+};
 
 const server = http.createServer((req, res) => {
     const rawUrl = req.url || '/';
@@ -20,15 +29,13 @@ const server = http.createServer((req, res) => {
             }
 
             // 2. MAGIA: Reemplazar los marcadores con las variables del .env
-            let modifiedHtml = data
-                .replace('__API_KEY__', process.env.FIREBASE_API_KEY)
-                .replace('__AUTH_DOMAIN__', process.env.FIREBASE_AUTH_DOMAIN)
-                .replace('__PROJECT_ID__', process.env.FIREBASE_PROJECT_ID)
-                .replace('__STORAGE_BUCKET__', process.env.FIREBASE_STORAGE_BUCKET)
-                .replace('__MESSAGING_SENDER_ID__', process.env.FIREBASE_MESSAGING_SENDER_ID)
-                .replace('__APP_ID__', process.env.FIREBASE_APP_ID);
+            // Si falta una variable queda el marcador, y la app muestra "Falta Config".
+            const modifiedHtml = Object.entries(FIREBASE_PLACEHOLDERS).reduce(
+                (html, [marker, envName]) => html.replace(marker, () => process.env[envName] || marker),
+                data
+            );
 
-            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(modifiedHtml);
         });
     } else {
@@ -41,9 +48,23 @@ const server = http.createServer((req, res) => {
             return;
         }
 
+        // Un byte nulo hace que fs lance una excepcion y tire el servidor.
+        if (decodedPath.includes('\0')) {
+            res.writeHead(400);
+            res.end('Bad Request');
+            return;
+        }
+
         const relativeInputPath = decodedPath.replace(/^[/\\]+/, '');
         const normalizedPath = path.normalize(relativeInputPath);
         if (path.isAbsolute(normalizedPath) || normalizedPath.startsWith('..')) {
+            res.writeHead(404);
+            res.end('Not Found');
+            return;
+        }
+
+        // No servir .env, .git ni ningun otro archivo o carpeta oculta.
+        if (normalizedPath.split(/[/\\]/).some((segment) => segment.startsWith('.'))) {
             res.writeHead(404);
             res.end('Not Found');
             return;
@@ -60,19 +81,19 @@ const server = http.createServer((req, res) => {
         }
 
         const extname = path.extname(filePath);
-        let contentType = 'text/html';
+        let contentType = 'text/html; charset=utf-8';
         switch (extname) {
-            case '.js': contentType = 'text/javascript'; break;
-            case '.css': contentType = 'text/css'; break;
+            case '.js': contentType = 'text/javascript; charset=utf-8'; break;
+            case '.css': contentType = 'text/css; charset=utf-8'; break;
             case '.json': contentType = 'application/json'; break;
             case '.png': contentType = 'image/png'; break;
-            case '.jpg': contentType = 'image/jpg'; break;
+            case '.jpg': contentType = 'image/jpeg'; break;
             case '.svg': contentType = 'image/svg+xml'; break;
         }
 
         fs.readFile(filePath, (err, content) => {
             if (err) {
-                if (err.code == 'ENOENT') {
+                if (err.code === 'ENOENT' || err.code === 'EISDIR') {
                     res.writeHead(404);
                     res.end('Not Found');
                 } else {
@@ -87,5 +108,6 @@ const server = http.createServer((req, res) => {
     }
 });
 
-console.log(`🚀 Servidor de desarrollo corriendo en http://localhost:${PORT}`);
-server.listen(PORT);
+server.listen(PORT, () => {
+    console.log(`🚀 Servidor de desarrollo corriendo en http://localhost:${PORT}`);
+});
